@@ -1,0 +1,21 @@
+{
+  "name": "vhod-drive-ledger",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zero-cost Google Drive, Sheets, and Apps Script ledger boilerplate for small Bulgarian condominiums",
+  "scripts": {
+    "validate:manifest": "ajv --spec=draft2020 -s manifest.schema.json -d manifest.json",
+    "validate:transaction": "ajv --spec=draft2020 compile -s transaction.schema.json",
+    "validate:appsscript": "node -e \"JSON.parse(require('fs').readFileSync('src/appsscript.json', 'utf8'));\"",
+    "validate": "npm run validate:manifest && npm run validate:transaction && npm run validate:appsscript",
+    "lint": "eslint src --ext .gs,.js,.html",
+    "push": "clasp push",
+    "deploy": "clasp deploy"
+  },
+  "devDependencies": {
+    "@google/clasp": "^2.4.2",
+    "ajv-cli": "^5.0.0",
+    "eslint": "^8.57.0",
+    "eslint-plugin-html": "^8.1.2"
+  }
+}

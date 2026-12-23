@@ -1,0 +1,80 @@
+name: CI & Deploy Apps Script
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate JSON schemas (Ajv draft 2020-12)
+        run: |
+          npx ajv --spec=draft2020 -s manifest.schema.json -d manifest.json
+          npx ajv --spec=draft2020 compile -s transaction.schema.json
+          node -e "JSON.parse(require('fs').readFileSync('src/appsscript.json', 'utf8'));"
+
+      - name: Lint src/
+        run: npm run lint
+
+  deploy:
+    needs: validate-and-lint
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Configure clasp credentials and project
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          CLASP_SCRIPT_ID: ${{ secrets.CLASP_SCRIPT_ID }}
+        run: |
+          test -n "$CLASPRC_JSON"
+          test -n "$CLASP_SCRIPT_ID"
+          printf '%s\n' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          chmod 600 "$HOME/.clasprc.json"
+          printf '{\n  "scriptId": "%s",\n  "rootDir": "./src"\n}\n' "$CLASP_SCRIPT_ID" > .clasp.json
+
+      - name: Push code to Apps Script
+        run: npx @google/clasp push --force
+
+      - name: Deploy new versioned Web App
+        env:
+          CLASP_DEPLOYMENT_ID: ${{ secrets.CLASP_DEPLOYMENT_ID }}
+        run: |
+          VERSION_OUT=$(npx @google/clasp version "CI deploy ${{ github.sha }}")
+          echo "$VERSION_OUT"
+          VERSION_NUM=$(echo "$VERSION_OUT" | grep -oE '[0-9]+' | tail -n 1)
+          if [ -n "$CLASP_DEPLOYMENT_ID" ] && [ -n "$VERSION_NUM" ]; then
+            npx @google/clasp deploy -i "$CLASP_DEPLOYMENT_ID" -V "$VERSION_NUM" -d "CI ${{ github.sha }}"
+          else
+            npx @google/clasp deploy -d "CI ${{ github.sha }}"
+          fi

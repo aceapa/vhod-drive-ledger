@@ -1,0 +1,47 @@
+{
+  "root": true,
+  "env": {
+    "es2022": true
+  },
+  "parserOptions": {
+    "ecmaVersion": 2022,
+    "sourceType": "script"
+  },
+  "plugins": ["html"],
+  "extends": ["eslint:recommended"],
+  "globals": {
+    "DriveApp": "readonly",
+    "SpreadsheetApp": "readonly",
+    "HtmlService": "readonly",
+    "PropertiesService": "readonly",
+    "Utilities": "readonly",
+    "Session": "readonly",
+    "Logger": "readonly",
+    "LockService": "readonly",
+    "google": "readonly"
+  },
+  "rules": {
+    "no-var": "error",
+    "prefer-const": "error",
+    "eqeqeq": ["error", "always"],
+    "no-unused-vars": [
+      "error",
+      {
+        "varsIgnorePattern": "^(doGet|bootstrapBuilding|saveTransaction|getAppConfig|getManifest_)$"
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["*.html"],
+      "env": {
+        "browser": true,
+        "es2022": true
+      },
+      "globals": {
+        "SignaturePad": "readonly",
+        "google": "readonly"
+      }
+    }
+  ]
+}

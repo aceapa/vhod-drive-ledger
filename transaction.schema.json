@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CondominiumTransaction",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "party", "amount", "currency", "period", "method"],
+  "properties": {
+    "tx_id": { "type": "string", "pattern": "^TX-[0-9]{8}-[A-Z0-9]{4,8}$" },
+    "type": { "type": "string", "enum": ["Income", "Expense"] },
+    "party": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "amount": { "type": "number", "exclusiveMinimum": 0 },
+    "currency": { "type": "string", "enum": ["EUR", "BGN"] },
+    "period": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
+    "method": { "type": "string", "enum": ["Cash", "Bank", "Revolut"] },
+    "signature_base64": { "type": "string" },
+    "reverses_tx_id": { "type": "string" },
+    "notes": { "type": "string", "maxLength": 300 }
+  }
+}

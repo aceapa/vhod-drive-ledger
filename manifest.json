@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0.0",
+  "building": {
+    "name": "Vhod B (Example)",
+    "city": "Sofia",
+    "country": "BG",
+    "unit_count": 12,
+    "units": [
+      "Ap 1", "Ap 2", "Ap 3", "Ap 4", "Ap 5", "Ap 6",
+      "Ap 7", "Ap 8", "Ap 9", "Ap 10", "Ap 11", "Ap 12"
+    ]
+  },
+  "accounting": {
+    "currency": "EUR",
+    "fiscal_year": 2026,
+    "period_format": "YYYY-MM",
+    "append_only": true,
+    "require_signature_for_cash_expense": true,
+    "allow_partial_payments": true
+  },
+  "google_workspace": {
+    "spreadsheet_id": "REPLACE_WITH_SPREADSHEET_ID",
+    "tabs": {
+      "transactions": "Transactions",
+      "apartments": "Apartments",
+      "status": "Status"
+    },
+    "folders": {
+      "root": "REPLACE_WITH_ROOT_FOLDER_ID",
+      "signatures": "REPLACE_WITH_SIGNATURES_FOLDER_ID",
+      "receipts_pdf": "REPLACE_WITH_PDF_FOLDER_ID",
+      "exports": "REPLACE_WITH_EXPORTS_FOLDER_ID"
+    }
+  },
+  "receipt_pdf": {
+    "enabled": true,
+    "language": "bg",
+    "filename_pattern": "{period}_{type}_{party}_{tx_id}.pdf"
+  }
+}
