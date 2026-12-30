@@ -90,6 +90,8 @@ npm run lint
 3. Open the generated Web App URL on your phone and add it to the home screen.
 4. For every cash expense or neighbor payment, capture the signature, click **Запиши и генерирай PDF**, and share the **Open PDF Receipt** link via Viber.
 
+For Income entries, enter the apartment's `monthly_amount` in column E of the `Apartments` tab. The Web App reads `Transactions` and offers only that apartment's unpaid fiscal-year months. Selecting multiple months calculates the total due and creates one transaction per selected month.
+
 The web app interface can be switched between Bulgarian and English from the language dropdown. The selected language is stored in the browser; receipt PDF language continues to follow `receipt_pdf.language` in `manifest.json`.
 
 ## 5. Safe Sharing with Apartment Owners

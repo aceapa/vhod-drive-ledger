@@ -60,7 +60,8 @@ function createTestPage() {
     'tx-form', 'language', 'btn-income', 'btn-expense', 'party-label', 'party',
     'unit-chips', 'amount', 'currency', 'period', 'income-months', 'method', 'notes',
     'reverses_tx_id', 'sig-req-badge', 'save-btn', 'status-box', 'clear-sig',
-    'signature-pad', 'building-name', 'sig-hint'
+    'signature-pad', 'building-name', 'sig-hint', 'income-months-title',
+    'income-months-message', 'total-due'
   ];
   ids.forEach((id) => {
     elements[id] = createElement(id);
@@ -154,6 +155,9 @@ function createTestPage() {
       amount: 'Сума',
       currency: 'Валута',
       period: 'Период',
+      unpaidMonths: 'Неплатени месеци',
+      loadingMonths: 'Зареждане на месеците...',
+      nothingToPay: 'Няма нищо за плащане.',
       method: 'Метод',
       methodCash: 'Брой',
       methodBank: 'Банка',
@@ -200,6 +204,9 @@ function createTestPage() {
       amount: 'Amount',
       currency: 'Currency',
       period: 'Period',
+      unpaidMonths: 'Unpaid months',
+      loadingMonths: 'Loading months...',
+      nothingToPay: 'Nothing to pay.',
       method: 'Method',
       methodCash: 'Cash',
       methodBank: 'Bank',

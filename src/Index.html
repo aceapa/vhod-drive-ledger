@@ -279,6 +279,21 @@
       width: auto;
       padding: 0;
     }
+
+    .total-due {
+      margin-top: 8px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      background: #eff6ff;
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .month-message {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 13px;
+    }
   </style>
 </head>
 <body>
@@ -324,7 +339,10 @@
           <div class="field">
             <label for="period" data-i18n="period">Период</label>
             <input id="period" name="period" type="month" required>
+            <div id="income-months-title" data-i18n="unpaidMonths" class="hidden">Неплатени месеци</div>
             <div id="income-months" class="month-grid hidden"></div>
+            <div id="income-months-message" class="month-message hidden"></div>
+            <div id="total-due" class="total-due hidden"></div>
           </div>
           <div class="field">
             <label for="method" data-i18n="method">Метод</label>
@@ -374,6 +392,7 @@
       let currentLocale = 'bg';
       let configuredBuildingName = '';
       let translations = {};
+      let monthRequestId = 0;
       try {
         translations = JSON.parse('<?!= translationsJson ?>');
       } catch (error) {
@@ -391,6 +410,9 @@
       const currencySelect = document.getElementById('currency');
       const periodInput = document.getElementById('period');
       const incomeMonths = document.getElementById('income-months');
+      const incomeMonthsTitle = document.getElementById('income-months-title');
+      const incomeMonthsMessage = document.getElementById('income-months-message');
+      const totalDue = document.getElementById('total-due');
       const methodSelect = document.getElementById('method');
       const notesInput = document.getElementById('notes');
       const reversesInput = document.getElementById('reverses_tx_id');
@@ -499,7 +521,10 @@
           partyInput.placeholder = t('partyPlaceholderIncome');
           unitChips.classList.remove('hidden');
           periodInput.classList.add('hidden');
+          incomeMonthsTitle.classList.remove('hidden');
           incomeMonths.classList.remove('hidden');
+          incomeMonthsMessage.classList.remove('hidden');
+          totalDue.classList.remove('hidden');
           loadUnpaidMonths(partyInput.value);
         } else {
           btnExpense.classList.add('active');
@@ -508,40 +533,97 @@
           partyInput.placeholder = t('partyPlaceholderExpense');
           unitChips.classList.add('hidden');
           periodInput.classList.remove('hidden');
+          incomeMonthsTitle.classList.add('hidden');
           incomeMonths.classList.add('hidden');
+          incomeMonthsMessage.classList.add('hidden');
+          totalDue.classList.add('hidden');
         }
         updateSignatureBadge();
       }
 
-      function renderUnpaidMonths(periods) {
+      function updateTotalDue() {
+        const selectedOptions = getSelectedPaymentOptions();
+        const total = selectedOptions.reduce((sum, option) => sum + option.amount, 0);
+        amountInput.value = total > 0 ? total.toFixed(2) : '';
+        amountInput.readOnly = currentType === 'Income';
+        totalDue.textContent = selectedOptions.length > 0
+          ? `${t('totalDue')}: ${total.toFixed(2)} ${currencySelect.value}`
+          : '';
+      }
+
+      function getSelectedPaymentOptions() {
+        return Array.from(incomeMonths.querySelectorAll('input:checked'))
+          .map((input) => ({
+            period: input.value,
+            amount: Number(input.dataset.amount)
+          }));
+      }
+
+      function renderUnpaidMonths(options) {
         incomeMonths.innerHTML = '';
-        periods.forEach((period) => {
+        incomeMonthsMessage.classList.add('hidden');
+        incomeMonthsMessage.textContent = '';
+        options.forEach((option) => {
           const label = document.createElement('label');
           label.className = 'month-option';
           const checkbox = document.createElement('input');
           checkbox.type = 'checkbox';
-          checkbox.value = period;
+          checkbox.value = option.period;
+          checkbox.dataset.amount = String(option.amount);
+          checkbox.addEventListener('change', updateTotalDue);
           const text = document.createElement('span');
-          text.textContent = period;
+          text.textContent = `${option.period} — ${option.amount.toFixed(2)} ${currencySelect.value}`;
           label.appendChild(checkbox);
           label.appendChild(text);
           incomeMonths.appendChild(label);
         });
+        if (options.length === 0) {
+          incomeMonthsMessage.textContent = t('nothingToPay');
+          incomeMonthsMessage.classList.remove('hidden');
+        }
+        updateTotalDue();
       }
 
       function loadUnpaidMonths(party) {
+        const requestId = ++monthRequestId;
+        incomeMonths.innerHTML = '';
+        totalDue.textContent = '';
+        totalDue.classList.add('hidden');
+        amountInput.value = '';
+        amountInput.readOnly = true;
+        notesInput.value = '';
+        reversesInput.value = '';
+        statusBox.className = 'alert';
+        statusBox.textContent = '';
+        signaturePad.clear();
+
         if (currentType !== 'Income' || !party.trim()) {
-          renderUnpaidMonths([]);
+          incomeMonthsMessage.textContent = '';
+          incomeMonthsMessage.classList.add('hidden');
           return;
         }
         if (typeof google === 'undefined' || !google.script || !google.script.run) {
-          renderUnpaidMonths([]);
+          incomeMonthsMessage.textContent = t('nothingToPay');
+          incomeMonthsMessage.classList.remove('hidden');
           return;
         }
+        incomeMonthsMessage.textContent = t('loadingMonths');
+        incomeMonthsMessage.classList.remove('hidden');
         google.script.run
-          .withSuccessHandler(renderUnpaidMonths)
-          .withFailureHandler(() => renderUnpaidMonths([]))
-          .getUnpaidPeriods(party.trim());
+          .withSuccessHandler((options) => {
+            if (requestId === monthRequestId) {
+              renderUnpaidMonths(options);
+              totalDue.classList.remove('hidden');
+            }
+          })
+          .withFailureHandler((err) => {
+            if (requestId !== monthRequestId) {
+              return;
+            }
+            renderUnpaidMonths([]);
+            showError(err && err.message ? err.message : t('noMonthlyAmount'));
+          })
+          .getPaymentOptions(party.trim());
       }
 
       function renderUnitChips(units) {
@@ -552,6 +634,7 @@
           btn.className = 'chip';
           btn.textContent = unit;
           btn.addEventListener('click', () => {
+            clearIncomeFields();
             partyInput.value = unit;
             loadUnpaidMonths(unit);
             Array.from(unitChips.children).forEach((el) => el.classList.remove('active'));
@@ -559,6 +642,21 @@
           });
           unitChips.appendChild(btn);
         });
+      }
+
+      function clearIncomeFields() {
+        form.reset();
+        amountInput.value = '';
+        amountInput.readOnly = false;
+        periodInput.value = periodInput.dataset.defaultPeriod || getCurrentMonth();
+        statusBox.className = 'alert';
+        statusBox.textContent = '';
+        signaturePad.clear();
+        incomeMonths.innerHTML = '';
+        incomeMonthsMessage.textContent = '';
+        incomeMonthsMessage.classList.add('hidden');
+        totalDue.textContent = '';
+        totalDue.classList.add('hidden');
       }
 
       function showError(message) {
@@ -611,6 +709,7 @@
       methodSelect.addEventListener('change', updateSignatureBadge);
       partyInput.addEventListener('change', () => loadUnpaidMonths(partyInput.value));
       partyInput.addEventListener('input', () => loadUnpaidMonths(partyInput.value));
+      currencySelect.addEventListener('change', updateTotalDue);
       languageSelect.addEventListener('change', (event) => setLocale(event.currentTarget.value, true));
       languageSelect.addEventListener('input', (event) => setLocale(event.currentTarget.value, true));
       clearBtn.addEventListener('click', () => signaturePad.clear());
@@ -668,9 +767,9 @@
 
         const party = partyInput.value.trim();
         const amount = Number(amountInput.value);
-        const selectedPeriods = currentType === 'Income'
-          ? Array.from(incomeMonths.querySelectorAll('input:checked')).map((input) => input.value)
-          : [periodInput.value.trim()];
+        const selectedPaymentOptions = currentType === 'Income'
+          ? getSelectedPaymentOptions()
+          : [{ period: periodInput.value.trim(), amount }];
         const method = methodSelect.value;
         const currency = currencySelect.value;
         const notes = notesInput.value.trim();
@@ -684,8 +783,8 @@
           showError(t('errorAmount'));
           return;
         }
-        if (selectedPeriods.length === 0
-          || selectedPeriods.some((period) => !/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(period))) {
+        if (selectedPaymentOptions.length === 0
+          || selectedPaymentOptions.some((option) => !/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(option.period))) {
           showError(t('errorPeriod'));
           return;
         }
@@ -701,7 +800,6 @@
         const payload = {
           type: currentType,
           party,
-          amount,
           currency,
           method
         };
@@ -726,12 +824,14 @@
         }
 
         const saveNextPeriod = (index) => {
+          const selectedOption = selectedPaymentOptions[index];
           const periodPayload = Object.assign({}, payload, {
-            period: selectedPeriods[index]
+            period: selectedOption.period,
+            amount: selectedOption.amount
           });
           google.script.run
             .withSuccessHandler((result) => {
-              if (index + 1 < selectedPeriods.length) {
+              if (index + 1 < selectedPaymentOptions.length) {
                 saveNextPeriod(index + 1);
                 return;
               }

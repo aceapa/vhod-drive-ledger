@@ -102,13 +102,15 @@ function setupTransactionsTab_(sheet) {
 }
 
 function setupApartmentsTab_(sheet, units) {
-  const headers = ['unit_id', 'owner_name', 'share_pct', 'contact'];
+  const headers = ['unit_id', 'owner_name', 'share_pct', 'contact', 'monthly_amount'];
   if (sheet.getLastRow() === 0) {
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
     styleHeaderRow_(sheet, headers.length);
+  } else {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
   }
   if (sheet.getLastRow() === 1 && units.length > 0) {
-    const rows = units.map((unitId) => [unitId, '', '', '']);
+    const rows = units.map((unitId) => [unitId, '', '', '', '']);
     sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
   }
 }

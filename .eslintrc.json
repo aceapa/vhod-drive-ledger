@@ -27,7 +27,7 @@
     "no-unused-vars": [
       "error",
       {
-        "varsIgnorePattern": "^(doGet|bootstrapBuilding|saveTransaction|getAppConfig|getManifest_|getUnpaidPeriods|getI18nBg|getI18nEn)$"
+        "varsIgnorePattern": "^(doGet|bootstrapBuilding|saveTransaction|getAppConfig|getManifest_|getUnpaidPeriods|getPaymentOptions|getI18nBg|getI18nEn)$"
       }
     ]
   },

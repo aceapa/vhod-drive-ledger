@@ -164,10 +164,11 @@ test('setupApartmentsTab_ writes apartment rows from configured units', () => {
   const context = createContext();
   context.setupApartmentsTab_(sheet, ['Ap 1', 'Ap 2']);
 
-  const write = sheet.calls.find((call) => call.method === 'setValues');
+  const write = sheet.calls.find((call) => call.method === 'setValues'
+    && call.values[0][0] === 'Ap 1');
   assert.deepEqual(
     JSON.parse(JSON.stringify(write.values)),
-    [['Ap 1', '', '', ''], ['Ap 2', '', '', '']]
+    [['Ap 1', '', '', '', ''], ['Ap 2', '', '', '', '']]
   );
 });
 

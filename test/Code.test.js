@@ -224,6 +224,45 @@ test('getUnpaidPeriods excludes months already paid by the selected party', () =
   assert.equal(periods.includes('2026-03'), true);
 });
 
+test('getPaymentOptions combines unpaid periods with the apartment monthly amount', () => {
+  const context = createContext({
+    SpreadsheetApp: {
+      openById: () => ({
+        getSheetByName: (name) => {
+          if (name === 'Apartments') {
+            return {
+              getLastRow: () => 2,
+              getRange: () => ({
+                getDisplayValues: () => [['Ap 1', 'Owner', '', '', '45,50']]
+              })
+            };
+          }
+          return {
+            getLastRow: () => 2,
+            getRange: () => ({
+              getDisplayValues: () => [
+                ['TX-1', '', 'Income', 'Ap 1', 45.5, 'EUR', '2026-01', '', '', '', '', '']
+              ]
+            })
+          };
+        }
+      })
+    }
+  });
+  context.getManifest_ = () => ({
+    accounting: { fiscal_year: 2026 },
+    google_workspace: {
+      spreadsheet_id: 'sheet-id',
+      tabs: { apartments: 'Apartments', transactions: 'Transactions' }
+    }
+  });
+
+  const options = context.getPaymentOptions('Ap 1');
+  assert.equal(options.length, 11);
+  assert.equal(options[0].period, '2026-02');
+  assert.equal(options[0].amount, 45.5);
+});
+
 test('saveTransaction appends a normalized transaction and returns file references', () => {
   const rows = [];
   const context = createContext({

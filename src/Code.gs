@@ -280,6 +280,29 @@ function getUnpaidPeriods(party) {
   return periods;
 }
 
+function getPaymentOptions(party) {
+  const manifest = getManifest_();
+  const ss = SpreadsheetApp.openById(manifest.google_workspace.spreadsheet_id);
+  const apartmentsSheet = ss.getSheetByName(manifest.google_workspace.tabs.apartments);
+  if (!apartmentsSheet) {
+    throw new Error(`Missing tab "${manifest.google_workspace.tabs.apartments}".`);
+  }
+
+  const apartmentRows = apartmentsSheet.getLastRow() > 1
+    ? apartmentsSheet.getRange(2, 1, apartmentsSheet.getLastRow() - 1, 5).getDisplayValues()
+    : [];
+  const apartment = apartmentRows.find((row) => String(row[0]).trim() === String(party || '').trim());
+  const monthlyAmount = apartment ? Number(String(apartment[4]).replace(',', '.').trim()) : 0;
+  if (!Number.isFinite(monthlyAmount) || monthlyAmount <= 0) {
+    throw new Error(`No monthly amount configured for "${party}".`);
+  }
+
+  return getUnpaidPeriods(party).map((period) => ({
+    period,
+    amount: monthlyAmount
+  }));
+}
+
 function saveTransaction(data) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);

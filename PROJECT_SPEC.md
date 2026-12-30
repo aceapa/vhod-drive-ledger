@@ -78,6 +78,7 @@ Never edit or delete historical rows. Corrections must be appended as reversal o
 | B | `owner_name` | Owner or representative name |
 | C | `share_pct` | Ideal parts / share percentage |
 | D | `contact` | Private email or Viber note (never expose publicly) |
+| E | `monthly_amount` | Monthly amount due for this apartment; entered by the manager |
 
 ### Tab 3: `Status` (Owner-Facing Dashboard — Formula-Driven)
 
