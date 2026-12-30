@@ -68,8 +68,14 @@ jobs:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
           CLASP_SCRIPT_ID: ${{ secrets.CLASP_SCRIPT_ID }}
         run: |
-          test -n "$CLASPRC_JSON"
-          test -n "$CLASP_SCRIPT_ID"
+          if [ -z "$CLASPRC_JSON" ]; then
+            echo "::error::Missing repository secret CLASPRC_JSON"
+            exit 1
+          fi
+          if [ -z "$CLASP_SCRIPT_ID" ]; then
+            echo "::error::Missing repository secret CLASP_SCRIPT_ID"
+            exit 1
+          fi
           printf '%s\n' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
           chmod 600 "$HOME/.clasprc.json"
           printf '{\n  "scriptId": "%s",\n  "rootDir": "./src"\n}\n' "$CLASP_SCRIPT_ID" > .clasp.json
