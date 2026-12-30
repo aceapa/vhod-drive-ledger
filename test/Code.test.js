@@ -191,6 +191,39 @@ test('getAppConfig returns locale dictionaries and manifest-derived defaults', (
   assert.equal(config.translations.en.languageBulgarian, 'Bulgarian');
 });
 
+test('getUnpaidPeriods excludes months already paid by the selected party', () => {
+  const rows = [
+    ['TX-1', '', 'Income', 'Ap 1', 10, 'EUR', '2026-01', '', '', '', '', ''],
+    ['TX-2', '', 'Income', 'Ap 2', 10, 'EUR', '2026-02', '', '', '', '', ''],
+    ['TX-3', '', 'Expense', 'Cleaner', 10, 'EUR', '2026-03', '', '', '', '', '']
+  ];
+  const context = createContext({
+    SpreadsheetApp: {
+      openById: () => ({
+        getSheetByName: () => ({
+          getLastRow: () => rows.length + 1,
+          getRange: () => ({
+            getDisplayValues: () => rows
+          })
+        })
+      })
+    }
+  });
+  context.getManifest_ = () => ({
+    accounting: { fiscal_year: 2026 },
+    google_workspace: {
+      spreadsheet_id: 'sheet-id',
+      tabs: { transactions: 'Transactions' }
+    }
+  });
+
+  const periods = context.getUnpaidPeriods('Ap 1');
+  assert.equal(periods.length, 11);
+  assert.equal(periods.includes('2026-01'), false);
+  assert.equal(periods.includes('2026-02'), true);
+  assert.equal(periods.includes('2026-03'), true);
+});
+
 test('saveTransaction appends a normalized transaction and returns file references', () => {
   const rows = [];
   const context = createContext({

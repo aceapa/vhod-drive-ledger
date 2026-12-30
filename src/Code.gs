@@ -236,11 +236,48 @@ function getAppConfig() {
     requireSignatureForCashExpense: manifest.accounting
       ? manifest.accounting.require_signature_for_cash_expense !== false
       : true,
+    fiscalYear: (manifest.accounting && manifest.accounting.fiscal_year) || new Date().getFullYear(),
     translations: {
       bg: getI18nBg(),
       en: getI18nEn()
     }
   };
+}
+
+function getUnpaidPeriods(party) {
+  const normalizedParty = String(party || '').trim();
+  if (!normalizedParty) {
+    return [];
+  }
+
+  const manifest = getManifest_();
+  const ss = SpreadsheetApp.openById(manifest.google_workspace.spreadsheet_id);
+  const sheet = ss.getSheetByName(manifest.google_workspace.tabs.transactions);
+  if (!sheet) {
+    throw new Error(`Missing tab "${manifest.google_workspace.tabs.transactions}".`);
+  }
+
+  const lastRow = sheet.getLastRow();
+  const paidPeriods = {};
+  if (lastRow > 1) {
+    const rows = sheet.getRange(2, 1, lastRow - 1, 12).getDisplayValues();
+    rows.forEach((row) => {
+      if (row[2] === 'Income' && String(row[3]).trim() === normalizedParty) {
+        paidPeriods[String(row[6]).trim()] = true;
+      }
+    });
+  }
+
+  const fiscalYear = (manifest.accounting && manifest.accounting.fiscal_year)
+    || new Date().getFullYear();
+  const periods = [];
+  for (let month = 1; month <= 12; month += 1) {
+    const period = `${fiscalYear}-${String(month).padStart(2, '0')}`;
+    if (!paidPeriods[period]) {
+      periods.push(period);
+    }
+  }
+  return periods;
 }
 
 function saveTransaction(data) {

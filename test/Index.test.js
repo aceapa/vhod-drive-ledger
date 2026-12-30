@@ -58,7 +58,7 @@ function createTestPage() {
   const elements = {};
   const ids = [
     'tx-form', 'language', 'btn-income', 'btn-expense', 'party-label', 'party',
-    'unit-chips', 'amount', 'currency', 'period', 'method', 'notes',
+    'unit-chips', 'amount', 'currency', 'period', 'income-months', 'method', 'notes',
     'reverses_tx_id', 'sig-req-badge', 'save-btn', 'status-box', 'clear-sig',
     'signature-pad', 'building-name', 'sig-hint'
   ];
@@ -73,6 +73,7 @@ function createTestPage() {
   elements.language.value = 'bg';
   elements['btn-income'].classList.add('active');
   elements['signature-pad'].getContext = () => ({ scale: () => {} });
+  elements['income-months'].querySelectorAll = () => [];
 
   const i18nElements = [];
   const placeholders = [];
