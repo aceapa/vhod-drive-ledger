@@ -45,9 +45,12 @@ npm install
 Run schema validation and ESLint:
 
 ```bash
+npm test
 npm run validate
 npm run lint
 ```
+
+The Node test suite covers `Code.gs`, `Setup.gs`, and the browser behavior in `Index.html` using Apps Script and DOM stubs.
 
 Or run the exact CI checks individually:
 
@@ -86,6 +89,8 @@ npm run lint
 2. Keep **Execute as:** `Me` and **Who has access:** `Only myself` (configured in `src/appsscript.json`).
 3. Open the generated Web App URL on your phone and add it to the home screen.
 4. For every cash expense or neighbor payment, capture the signature, click **Запиши и генерирай PDF**, and share the **Open PDF Receipt** link via Viber.
+
+The web app interface can be switched between Bulgarian and English from the language dropdown. The selected language is stored in the browser; receipt PDF language continues to follow `receipt_pdf.language` in `manifest.json`.
 
 ## 5. Safe Sharing with Apartment Owners
 

@@ -9,6 +9,7 @@
     "validate:appsscript": "node -e \"JSON.parse(require('fs').readFileSync('src/appsscript.json', 'utf8'));\"",
     "validate": "npm run validate:manifest && npm run validate:transaction && npm run validate:appsscript",
     "lint": "eslint src --ext .gs,.js,.html",
+    "test": "node --test",
     "push": "clasp push",
     "deploy": "clasp deploy"
   },

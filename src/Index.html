@@ -238,33 +238,58 @@
     }
 
     .hidden { display: none; }
+
+    .language-field {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .language-field label {
+      margin: 0;
+      white-space: nowrap;
+    }
+
+    .language-field select {
+      max-width: 170px;
+      padding: 7px 10px;
+      font-size: 14px;
+    }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="card">
+      <div class="language-field">
+        <label for="language" data-i18n="language">Език</label>
+        <select id="language" aria-label="Език">
+          <option value="bg" data-i18n="languageBulgarian">Български</option>
+          <option value="en" data-i18n="languageEnglish">Английски</option>
+        </select>
+      </div>
       <h1 id="building-name">Вход — Разписки</h1>
-      <p class="subtitle">Дигитални бележки и разписки (append-only регистър)</p>
+      <p class="subtitle" data-i18n="subtitle">Дигитални бележки и разписки (append-only регистър)</p>
 
       <form id="tx-form" novalidate>
-        <div class="segment" role="group" aria-label="Тип операция">
-          <button type="button" id="btn-income" class="active">Приход</button>
-          <button type="button" id="btn-expense">Разход</button>
+        <div class="segment" role="group" data-i18n-aria-label="transactionType">
+          <button type="button" id="btn-income" class="active" data-i18n="income">Приход</button>
+          <button type="button" id="btn-expense" data-i18n="expense">Разход</button>
         </div>
 
         <div class="field">
-          <label for="party" id="party-label">Апартамент / Платец</label>
-          <input id="party" name="party" type="text" maxlength="120" placeholder="напр. Ap 4" required>
+          <label for="party" id="party-label" data-i18n="partyIncome">Апартамент / Платец</label>
+          <input id="party" name="party" type="text" maxlength="120" placeholder=" напр. Ap 4" required data-i18n-placeholder="partyPlaceholderIncome">
           <div id="unit-chips" class="chips"></div>
         </div>
 
         <div class="row">
           <div class="field">
-            <label for="amount">Сума</label>
+            <label for="amount" data-i18n="amount">Сума</label>
             <input id="amount" name="amount" type="number" step="0.01" min="0.01" inputmode="decimal" placeholder="0.00" required>
           </div>
           <div class="field">
-            <label for="currency">Валута</label>
+            <label for="currency" data-i18n="currency">Валута</label>
             <select id="currency" name="currency">
               <option value="EUR">EUR</option>
               <option value="BGN">BGN</option>
@@ -274,44 +299,44 @@
 
         <div class="row">
           <div class="field">
-            <label for="period">Период</label>
+            <label for="period" data-i18n="period">Период</label>
             <input id="period" name="period" type="month" required>
           </div>
           <div class="field">
-            <label for="method">Метод</label>
+            <label for="method" data-i18n="method">Метод</label>
             <select id="method" name="method">
-              <option value="Cash">Брой (Cash)</option>
-              <option value="Bank">Банка (Bank)</option>
+              <option value="Cash" data-i18n="methodCash">Брой</option>
+              <option value="Bank" data-i18n="methodBank">Банка</option>
               <option value="Revolut">Revolut</option>
             </select>
           </div>
         </div>
 
         <div class="field">
-          <label for="notes">Бележка (по избор)</label>
-          <input id="notes" name="notes" type="text" maxlength="300" placeholder="напр. Почистване за месеца">
+          <label for="notes" data-i18n="notes">Бележка (по избор)</label>
+          <input id="notes" name="notes" type="text" maxlength="300" placeholder=" напр. Почистване за месеца" data-i18n-placeholder="notesPlaceholder">
         </div>
 
         <details>
-          <summary>Корекция на стар запис (по избор)</summary>
+          <summary data-i18n="correction">Корекция на стар запис (по избор)</summary>
           <div class="field" style="margin-bottom:0;">
-            <label for="reverses_tx_id">Номер на коригирана транзакция</label>
-            <input id="reverses_tx_id" name="reverses_tx_id" type="text" placeholder="TX-20261222-ABC123">
+            <label for="reverses_tx_id" data-i18n="correctedTransaction">Номер на коригирана транзакция</label>
+            <input id="reverses_tx_id" name="reverses_tx_id" type="text" placeholder="TX-20261222-ABC123" data-i18n-placeholder="correctedTransactionPlaceholder">
           </div>
         </details>
 
         <div class="field">
-          <label for="signature-pad">Подпис <span id="sig-req-badge" style="color:#6b7280;font-weight:400;"></span></label>
+          <label for="signature-pad"><span data-i18n="signature">Подпис</span> <span id="sig-req-badge" style="color:#6b7280;font-weight:400;"></span></label>
           <div class="sig-wrapper">
             <canvas id="signature-pad"></canvas>
           </div>
           <div class="sig-actions">
-            <span id="sig-hint">Подпишете с пръст или стилус</span>
-            <button type="button" id="clear-sig" class="link-btn">Изчисти подписа</button>
+            <span id="sig-hint" data-i18n="signatureHint">Подпишете с пръст или стилус</span>
+            <button type="button" id="clear-sig" class="link-btn" data-i18n="clearSignature">Изчисти подписа</button>
           </div>
         </div>
 
-        <button type="submit" id="save-btn" class="submit-btn">Запиши и генерирай PDF</button>
+        <button type="submit" id="save-btn" class="submit-btn" data-i18n="save">Запиши и генерирай PDF</button>
       </form>
 
       <div id="status-box" class="alert" role="status" aria-live="polite"></div>
@@ -322,8 +347,17 @@
     (function () {
       let currentType = 'Income';
       let requireSigForCashExpense = true;
+      let currentLocale = 'bg';
+      let configuredBuildingName = '';
+      let translations = {};
+      try {
+        translations = JSON.parse('<?!= translationsJson ?>');
+      } catch (error) {
+        translations = {};
+      }
 
       const form = document.getElementById('tx-form');
+      const languageSelect = document.getElementById('language');
       const btnIncome = document.getElementById('btn-income');
       const btnExpense = document.getElementById('btn-expense');
       const partyLabel = document.getElementById('party-label');
@@ -340,6 +374,54 @@
       const statusBox = document.getElementById('status-box');
       const clearBtn = document.getElementById('clear-sig');
       const canvas = document.getElementById('signature-pad');
+
+      function t(key) {
+        const localeMessages = translations[currentLocale] || translations.bg;
+        return (localeMessages && localeMessages[key])
+          || (translations.bg && translations.bg[key])
+          || key;
+      }
+
+      function applyOptionTranslations() {
+        const languageOptions = languageSelect.options;
+        if (translations.bg && translations.en) {
+          languageOptions[0].textContent = t('languageBulgarian');
+          languageOptions[1].textContent = t('languageEnglish');
+        }
+      }
+
+      function applyTranslations() {
+        document.documentElement.lang = currentLocale;
+        document.title = t('pageTitle');
+        document.getElementById('building-name').textContent =
+          configuredBuildingName || t('buildingTitle');
+        document.querySelectorAll('[data-i18n]').forEach((element) => {
+          element.textContent = t(element.dataset.i18n);
+        });
+        document.querySelectorAll('[data-i18n-placeholder]').forEach((element) => {
+          element.placeholder = t(element.dataset.i18nPlaceholder);
+        });
+        document.querySelectorAll('[data-i18n-aria-label]').forEach((element) => {
+          element.setAttribute('aria-label', t(element.dataset.i18nAriaLabel));
+        });
+        languageSelect.setAttribute('aria-label', t('language'));
+        applyOptionTranslations();
+        setType(currentType);
+        updateSignatureBadge();
+      }
+
+      function setLocale(locale, persist) {
+        currentLocale = locale === 'en' ? 'en' : 'bg';
+        languageSelect.value = currentLocale;
+        applyTranslations();
+        if (persist) {
+          try {
+            localStorage.setItem('vhod-drive-ledger-language', currentLocale);
+          } catch (error) {
+            // Storage can be unavailable in private or embedded contexts.
+          }
+        }
+      }
 
       const signaturePad = new SignaturePad(canvas, {
         backgroundColor: 'rgb(255, 255, 255)',
@@ -375,10 +457,10 @@
 
       function updateSignatureBadge() {
         if (isSignatureRequired()) {
-          sigReqBadge.textContent = '(задължителен)';
+          sigReqBadge.textContent = t('signatureRequired');
           sigReqBadge.style.color = '#b91c1c';
         } else {
-          sigReqBadge.textContent = '(по избор за банка/Revolut)';
+          sigReqBadge.textContent = t('signatureOptional');
           sigReqBadge.style.color = '#6b7280';
         }
       }
@@ -388,14 +470,14 @@
         if (type === 'Income') {
           btnIncome.classList.add('active');
           btnExpense.classList.remove('active');
-          partyLabel.textContent = 'Апартамент / Платец';
-          partyInput.placeholder = 'напр. Ap 4';
+          partyLabel.textContent = t('partyIncome');
+          partyInput.placeholder = t('partyPlaceholderIncome');
           unitChips.classList.remove('hidden');
         } else {
           btnExpense.classList.add('active');
           btnIncome.classList.remove('active');
-          partyLabel.textContent = 'Получател (име / фирма)';
-          partyInput.placeholder = 'напр. Иван Петров';
+          partyLabel.textContent = t('partyExpense');
+          partyInput.placeholder = t('partyPlaceholderExpense');
           unitChips.classList.add('hidden');
         }
         updateSignatureBadge();
@@ -427,9 +509,11 @@
         statusBox.innerHTML = '';
 
         const title = document.createElement('div');
-        title.innerHTML = '<strong>Успешно записано!</strong>';
+        const titleStrong = document.createElement('strong');
+        titleStrong.textContent = t('successful');
+        title.appendChild(titleStrong);
         const txLine = document.createElement('div');
-        txLine.textContent = `Номер: ${result.txId}`;
+        txLine.textContent = `${t('transactionNumber')}: ${result.txId}`;
         statusBox.appendChild(title);
         statusBox.appendChild(txLine);
 
@@ -439,7 +523,7 @@
           link.href = result.pdfUrl;
           link.target = '_blank';
           link.rel = 'noopener noreferrer';
-          link.textContent = 'Open PDF Receipt';
+          link.textContent = t('openPdf');
           statusBox.appendChild(link);
         }
 
@@ -447,7 +531,7 @@
         const resetBtn = document.createElement('button');
         resetBtn.type = 'button';
         resetBtn.className = 'link-btn';
-        resetBtn.textContent = 'Нов запис';
+        resetBtn.textContent = t('newRecord');
         resetBtn.addEventListener('click', () => {
           form.reset();
           periodInput.value = periodInput.dataset.defaultPeriod || getCurrentMonth();
@@ -463,12 +547,22 @@
       btnIncome.addEventListener('click', () => setType('Income'));
       btnExpense.addEventListener('click', () => setType('Expense'));
       methodSelect.addEventListener('change', updateSignatureBadge);
+      languageSelect.addEventListener('change', (event) => setLocale(event.currentTarget.value, true));
+      languageSelect.addEventListener('input', (event) => setLocale(event.currentTarget.value, true));
       clearBtn.addEventListener('click', () => signaturePad.clear());
       window.addEventListener('resize', resizeCanvas);
 
+      let savedLocale = 'bg';
+      try {
+        savedLocale = localStorage.getItem('vhod-drive-ledger-language') || 'bg';
+      } catch (error) {
+        savedLocale = 'bg';
+      }
+      if (Object.keys(translations).length > 0) {
+        setLocale(savedLocale, false);
+      }
       periodInput.value = getCurrentMonth();
       periodInput.dataset.defaultPeriod = periodInput.value;
-      updateSignatureBadge();
       resizeCanvas();
 
       if (typeof google !== 'undefined' && google.script && google.script.run) {
@@ -477,7 +571,11 @@
             if (!cfg) {
               return;
             }
-            document.getElementById('building-name').textContent = cfg.buildingName || 'Вход — Разписки';
+            translations = cfg.translations || {};
+            configuredBuildingName = cfg.buildingName || '';
+            setLocale(currentLocale, false);
+            document.getElementById('building-name').textContent =
+              configuredBuildingName || t('buildingTitle');
             if (cfg.currency) {
               currencySelect.value = cfg.currency;
             }
@@ -494,7 +592,7 @@
             updateSignatureBadge();
           })
           .withFailureHandler((err) => {
-            showError(err && err.message ? err.message : 'Неуспешно зареждане на конфигурацията.');
+            showError(err && err.message ? err.message : t('errorConfig'));
           })
           .getAppConfig();
       }
@@ -513,23 +611,23 @@
         const reversesTxId = reversesInput.value.trim();
 
         if (!party) {
-          showError('Моля, въведете апартамент или получател.');
+          showError(t('errorParty'));
           return;
         }
         if (!Number.isFinite(amount) || amount <= 0) {
-          showError('Моля, въведете положителна сума.');
+          showError(t('errorAmount'));
           return;
         }
         if (!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(period)) {
-          showError('Моля, изберете валиден период (YYYY-MM).');
+          showError(t('errorPeriod'));
           return;
         }
         if (reversesTxId && !/^TX-[0-9]{8}-[A-Z0-9]{4,8}$/.test(reversesTxId)) {
-          showError('Невалиден номер за корекция (TX-YYYYMMDD-XXXX).');
+          showError(t('errorCorrection'));
           return;
         }
         if (isSignatureRequired() && signaturePad.isEmpty()) {
-          showError('Подписът е задължителен за разход в брой.');
+          showError(t('errorSignature'));
           return;
         }
 
@@ -552,26 +650,26 @@
         }
 
         saveBtn.disabled = true;
-        saveBtn.textContent = 'Записване...';
+        saveBtn.textContent = t('saving');
 
         if (typeof google === 'undefined' || !google.script || !google.script.run) {
           saveBtn.disabled = false;
-          saveBtn.textContent = 'Запиши и генерирай PDF';
-          showError('Apps Script runtime не е наличен в тази среда.');
+          saveBtn.textContent = t('save');
+          showError(t('errorRuntime'));
           return;
         }
 
         google.script.run
           .withSuccessHandler((result) => {
             saveBtn.disabled = false;
-            saveBtn.textContent = 'Запиши и генерирай PDF';
+            saveBtn.textContent = t('save');
             showSuccess(result);
             signaturePad.clear();
           })
           .withFailureHandler((err) => {
             saveBtn.disabled = false;
-            saveBtn.textContent = 'Запиши и генерирай PDF';
-            showError(err && err.message ? err.message : 'Възникна грешка при запис.');
+            saveBtn.textContent = t('save');
+            showError(err && err.message ? err.message : t('errorSave'));
           })
           .saveTransaction(payload);
       });

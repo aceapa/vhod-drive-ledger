@@ -3,6 +3,8 @@
  * Aligns strictly with transaction.schema.json and the 12-column Transactions tab.
  */
 
+/* global getI18nBg, getI18nEn */
+
 const TIME_ZONE_ = 'Europe/Sofia';
 const PERIOD_REGEX_ = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
 const TX_ID_REGEX_ = /^TX-[0-9]{8}-[A-Z0-9]{4,8}$/;
@@ -213,7 +215,12 @@ function buildPdfFilename_(manifest, tx, txId) {
 }
 
 function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index')
+  const template = HtmlService.createTemplateFromFile('Index');
+  template.translationsJson = JSON.stringify({
+    bg: getI18nBg(),
+    en: getI18nEn()
+  });
+  return template.evaluate()
     .setTitle('Вход — Разписки')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
@@ -228,7 +235,11 @@ function getAppConfig() {
     defaultPeriod,
     requireSignatureForCashExpense: manifest.accounting
       ? manifest.accounting.require_signature_for_cash_expense !== false
-      : true
+      : true,
+    translations: {
+      bg: getI18nBg(),
+      en: getI18nEn()
+    }
   };
 }
 
