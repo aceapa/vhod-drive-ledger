@@ -101,21 +101,25 @@ function setupTransactionsTab_(sheet) {
   }
 }
 
-function setupApartmentsTab_(sheet, units) {
-  const headers = ['unit_id', 'owner_name', 'share_pct', 'contact', 'monthly_amount'];
-  if (sheet.getLastRow() === 0) {
-    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-    styleHeaderRow_(sheet, headers.length);
-  } else {
-    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-  }
-  if (sheet.getLastRow() === 1 && units.length > 0) {
-    const rows = units.map((unitId) => [unitId, '', '', '', '']);
-    sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
+function setupApartmentsTab_(sheet, units, buildingName) {
+  const headers = [
+    'unit_id', 'apartment_name', 'owner_name', 'owner_phone',
+    'contact_person', 'contact_phone', 'size_sqm', 'people_living'
+  ];
+  sheet.getRange('A1:H1').merge()
+    .setValue(buildingName || 'Vhod B (Example)')
+    .setFontWeight('bold')
+    .setFontSize(14);
+  sheet.getRange(2, 1, 1, headers.length).setValues([headers]);
+  sheet.getRange(2, 1, 1, headers.length).setFontWeight('bold').setBackground('#e8eef5');
+  sheet.setFrozenRows(2);
+  if (units.length > 0) {
+    const rows = units.map((unitId, index) => [index + 1, unitId, '', '', '', '', '', '']);
+    sheet.getRange(3, 1, rows.length, headers.length).setValues(rows);
   }
 }
 
-function setupStatusTab_(sheet, config) {
+function setupYearTab_(sheet, config) {
   if (sheet.getLastRow() > 0) {
     return;
   }
@@ -125,17 +129,18 @@ function setupStatusTab_(sheet, config) {
   const year = config.accounting.fiscal_year;
   const currency = config.accounting.currency;
 
-  sheet.getRange('A1').setValue(`${config.building.name} — Status Dashboard`).setFontWeight('bold').setFontSize(14);
+  sheet.getRange('A1').setValue(String(year));
 
-  sheet.getRange('A3:B6').setValues([
+  sheet.getRange('A3:B7').setValues([
     ['Summary', 'Amount'],
+    ['Takeover from previous years', 0],
     ['Total Collected', `=SUMIF('${txTab}'!C:C, "Income", '${txTab}'!E:E)`],
     ['Total Expenses', `=SUMIF('${txTab}'!C:C, "Expense", '${txTab}'!E:E)`],
-    ['Current Balance', '=B4-B5']
+    ['Current Balance', '=B4+B5-B6']
   ]);
   sheet.getRange('A3:B3').setFontWeight('bold').setBackground('#e8eef5');
-  sheet.getRange('A7:B7').setValues([['Currency', currency]]);
-  sheet.getRange('B4:B6').setNumberFormat('0.00');
+  sheet.getRange('A8:B8').setValues([['Currency', currency]]);
+  sheet.getRange('B4:B7').setNumberFormat('0.00');
 
   const months = [];
   for (let m = 1; m <= 12; m += 1) {
@@ -144,33 +149,66 @@ function setupStatusTab_(sheet, config) {
   }
 
   const matrixHeaderRow = 9;
-  const matrixHeader = ['Apartment'].concat(months);
-  sheet.getRange(matrixHeaderRow, 1, 1, matrixHeader.length)
-    .setValues([matrixHeader])
-    .setFontWeight('bold')
-    .setBackground('#e8eef5');
+  sheet.getRange(matrixHeaderRow, 1).setValue('Apartment');
+  months.forEach((_, index) => {
+    const startCol = 2 + (index * 2);
+    sheet.getRange(matrixHeaderRow, startCol, 1, 2).merge()
+      .setFormula(`=DATE($A$1,${index + 1},1)`)
+      .setFontWeight('bold')
+      .setBackground('#e8eef5');
+    sheet.getRange(matrixHeaderRow, startCol, 1, 2).setNumberFormat('yyyy-mm');
+  });
 
-  const unitRows = units.map((unitId, idx) => {
+  const subHeaders = ['Apartment'];
+  months.forEach(() => subHeaders.push('Owed', 'Status'));
+  sheet.getRange(10, 1, 1, subHeaders.length).setValues([subHeaders]);
+  sheet.getRange(10, 1, 1, subHeaders.length).setFontWeight('bold').setBackground('#e8eef5');
+
+  const unitRows = units.map((_, idx) => {
     const rowNum = matrixHeaderRow + 1 + idx;
-    const row = [unitId];
+    const row = [`=Apartments!B${3 + idx}`];
     for (let m = 0; m < months.length; m += 1) {
-      const colLetter = String.fromCharCode(66 + m); // B..M
-      const sumExpr = `SUMIFS('${txTab}'!$E:$E, '${txTab}'!$C:$C, "Income", '${txTab}'!$D:$D, $A${rowNum}, '${txTab}'!$G:$G, ${colLetter}$${matrixHeaderRow})`;
-      row.push(`=IF(${sumExpr} > 0, "✅ " & TEXT(${sumExpr}, "0.00"), "❌ Unpaid")`);
+      const monthCol = String.fromCharCode(66 + (m * 2));
+      row.push('', `=IF(COUNTIFS('${txTab}'!$D$2:$D, $A${rowNum}, '${txTab}'!$G$2:$G, TEXT(${monthCol}$${matrixHeaderRow},"yyyy-mm"), '${txTab}'!$C$2:$C, "Income") > 0, "✅ Paid", "❌ Unpaid")`);
     }
     return row;
   });
 
   if (unitRows.length > 0) {
-    sheet.getRange(matrixHeaderRow + 1, 1, unitRows.length, matrixHeader.length).setValues(unitRows);
+    sheet.getRange(matrixHeaderRow + 1, 1, unitRows.length, 25).setValues(unitRows);
+    sheet.getRange(matrixHeaderRow + 1, 1, unitRows.length, 25)
+      .setBackground('#ffffff')
+      .setVerticalAlignment('middle');
+    sheet.getRange(matrixHeaderRow + 1, 2, unitRows.length, 24)
+      .setNumberFormat('0.00');
+    sheet.getRange(matrixHeaderRow + 1, 3, unitRows.length, 23)
+      .setHorizontalAlignment('center');
   }
 
-  const auditTitleRow = matrixHeaderRow + unitRows.length + 2;
+  sheet.getRange(23, 1).setValue('Total Owed');
+  sheet.getRange(23, 2)
+    .setFormula('=SUM(ARRAYFORMULA(IF((MOD(COLUMN(B11:X22),2)=0)*(C11:Y22<>"✅ Paid"),B11:X22,0)))')
+    .setNumberFormat('0.00');
+
+  const recurrentTitleRow = 25;
+  sheet.getRange(recurrentTitleRow, 1)
+    .setValue('Recurrent Payments')
+    .setFontWeight('bold');
+  sheet.getRange(recurrentTitleRow + 1, 1, 1, 2)
+    .setValues([['name', 'amount']])
+    .setFontWeight('bold')
+    .setBackground('#e8eef5');
+  sheet.getRange(recurrentTitleRow + 2, 1, 12, 2)
+    .setBackground('#ffffff');
+
+  const auditTitleRow = 40;
   sheet.getRange(auditTitleRow, 1)
     .setValue('Expenses Audit (Latest First)')
     .setFontWeight('bold');
-  sheet.getRange(auditTitleRow + 1, 1)
-    .setFormula(`=QUERY('${txTab}'!A:K, "SELECT B, D, G, E, K WHERE C = 'Expense' ORDER BY B DESC", 1)`);
+  sheet.getRange(auditTitleRow + 1, 1, 1, 5)
+    .setValues([['date', 'party', 'period', 'amount', 'pdf_url']]);
+  sheet.getRange(auditTitleRow + 2, 1)
+    .setFormula(`=QUERY('${txTab}'!A:K, "SELECT B, D, G, E, K WHERE C = 'Expense' ORDER BY B DESC", 0)`);
 }
 
 function writeOrUpdateManifest_(rootFolder, config) {
@@ -186,8 +224,9 @@ function writeOrUpdateManifest_(rootFolder, config) {
 
 function bootstrapBuilding() {
   const config = JSON.parse(JSON.stringify(DEFAULT_BUILDING_CONFIG_));
+  config.accounting.fiscal_year = new Date().getFullYear();
   const rootName = 'Etazhna_Sobstvenost_Root';
-  const sheetTitle = `Condominium_Ledger_${config.accounting.fiscal_year}`;
+  const sheetTitle = 'Condominium_Ledger';
 
   const rootFolder = getOrCreateFolder_(DriveApp.getRootFolder(), rootName);
   const signaturesFolder = getOrCreateFolder_(rootFolder, 'Signatures');
@@ -197,11 +236,11 @@ function bootstrapBuilding() {
   const ss = getOrCreateSpreadsheet_(rootFolder, sheetTitle);
   const txSheet = getOrCreateSheet_(ss, config.google_workspace.tabs.transactions);
   const aptSheet = getOrCreateSheet_(ss, config.google_workspace.tabs.apartments);
-  const statusSheet = getOrCreateSheet_(ss, config.google_workspace.tabs.status);
+  const yearSheet = getOrCreateSheet_(ss, String(config.accounting.fiscal_year));
 
   setupTransactionsTab_(txSheet);
-  setupApartmentsTab_(aptSheet, config.building.units);
-  setupStatusTab_(statusSheet, config);
+  setupApartmentsTab_(aptSheet, config.building.units, config.building.name);
+  setupYearTab_(yearSheet, config);
 
   // Remove default blank sheet if created by SpreadsheetApp.create()
   ['Sheet1', 'Лист1'].forEach((defaultName) => {

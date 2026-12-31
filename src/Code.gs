@@ -228,11 +228,34 @@ function doGet() {
 function getAppConfig() {
   const manifest = getManifest_();
   const defaultPeriod = Utilities.formatDate(new Date(), TIME_ZONE_, 'yyyy-MM');
+  const ss = SpreadsheetApp.openById(manifest.google_workspace.spreadsheet_id);
+  const apartmentsSheet = ss.getSheetByName(manifest.google_workspace.tabs.apartments);
+  const buildingTitle = apartmentsSheet
+    ? String(apartmentsSheet.getRange('A1').getDisplayValue() || '').trim()
+    : '';
+  const apartmentUnits = apartmentsSheet && apartmentsSheet.getLastRow() >= 3
+    ? apartmentsSheet.getRange(3, 2, apartmentsSheet.getLastRow() - 2, 1)
+      .getDisplayValues()
+      .map((row) => String(row[0]).trim())
+      .filter(Boolean)
+    : [];
+  const yearTabs = ss.getSheets()
+    .map((sheet) => sheet.getName())
+    .filter((name) => /^[0-9]{4}$/.test(name))
+    .sort();
+  const currentYear = String(new Date().getFullYear());
+  const selectedYear = yearTabs.includes(currentYear)
+    ? currentYear
+    : (yearTabs[yearTabs.length - 1] || currentYear);
   return {
-    buildingName: (manifest.building && manifest.building.name) || 'Вход',
+    buildingName: buildingTitle || (manifest.building && manifest.building.name) || 'Вход',
     currency: (manifest.accounting && manifest.accounting.currency) || 'EUR',
-    units: (manifest.building && manifest.building.units) || [],
+    units: apartmentUnits.length > 0
+      ? apartmentUnits
+      : ((manifest.building && manifest.building.units) || []),
     defaultPeriod,
+    yearTabs,
+    selectedYear,
     requireSignatureForCashExpense: manifest.accounting
       ? manifest.accounting.require_signature_for_cash_expense !== false
       : true,
@@ -280,27 +303,117 @@ function getUnpaidPeriods(party) {
   return periods;
 }
 
-function getPaymentOptions(party) {
+function getPaymentOptions(party, year) {
   const manifest = getManifest_();
   const ss = SpreadsheetApp.openById(manifest.google_workspace.spreadsheet_id);
-  const apartmentsSheet = ss.getSheetByName(manifest.google_workspace.tabs.apartments);
-  if (!apartmentsSheet) {
-    throw new Error(`Missing tab "${manifest.google_workspace.tabs.apartments}".`);
+  const yearSheet = ss.getSheetByName(String(year || new Date().getFullYear()));
+  if (!yearSheet) {
+    throw new Error(`Missing year tab "${year}".`);
   }
 
-  const apartmentRows = apartmentsSheet.getLastRow() > 1
-    ? apartmentsSheet.getRange(2, 1, apartmentsSheet.getLastRow() - 1, 5).getDisplayValues()
-    : [];
-  const apartment = apartmentRows.find((row) => String(row[0]).trim() === String(party || '').trim());
-  const monthlyAmount = apartment ? Number(String(apartment[4]).replace(',', '.').trim()) : 0;
-  if (!Number.isFinite(monthlyAmount) || monthlyAmount <= 0) {
-    throw new Error(`No monthly amount configured for "${party}".`);
+  const apartmentNames = yearSheet
+    .getRange(10, 1, 100, 1)
+    .getDisplayValues();
+  let apartmentRowNumber = 0;
+  for (let index = 0; index < apartmentNames.length; index += 1) {
+    const name = String(apartmentNames[index][0]).trim();
+    if (!name) {
+      break;
+    }
+    if (name === String(party || '').trim()) {
+      apartmentRowNumber = 10 + index;
+      break;
+    }
+  }
+  if (!apartmentRowNumber) {
+    throw new Error(`Apartment "${party}" was not found in year tab "${year}".`);
   }
 
-  return getUnpaidPeriods(party).map((period) => ({
-    period,
-    amount: monthlyAmount
-  }));
+  const transactionsSheet = ss.getSheetByName(manifest.google_workspace.tabs.transactions);
+  const paidPeriods = {};
+  if (transactionsSheet && transactionsSheet.getLastRow() > 1) {
+    const transactionRows = transactionsSheet
+      .getRange(2, 1, transactionsSheet.getLastRow() - 1, 12)
+      .getDisplayValues();
+    transactionRows.forEach((row) => {
+      if (row[2] === 'Income' && String(row[3]).trim() === String(party).trim()) {
+        const period = String(row[6]).trim();
+        if (period.startsWith(`${year}-`)) {
+          paidPeriods[period] = true;
+        }
+      }
+    });
+  }
+
+  const options = [];
+  for (let month = 1; month <= 12; month += 1) {
+    const owedColumn = 2 + ((month - 1) * 2);
+    const statusColumn = owedColumn + 1;
+    const owedValue = yearSheet.getRange(apartmentRowNumber, owedColumn).getValue();
+    const statusValue = yearSheet.getRange(apartmentRowNumber, statusColumn).getDisplayValue();
+    const amount = Number(String(owedValue).replace(',', '.').trim());
+    const status = String(statusValue).trim();
+    const period = `${year}-${String(month).padStart(2, '0')}`;
+    const formulaStatus = status === '✅ Paid';
+    if (!formulaStatus && !paidPeriods[period] && Number.isFinite(amount) && amount > 0) {
+      options.push({
+        period,
+        amount
+      });
+    }
+  }
+  return options;
+}
+
+function getRecurrentPayments(year) {
+  const manifest = getManifest_();
+  const ss = SpreadsheetApp.openById(manifest.google_workspace.spreadsheet_id);
+  const yearSheet = ss.getSheetByName(String(year || new Date().getFullYear()));
+  if (!yearSheet) {
+    throw new Error(`Missing year tab "${year}".`);
+  }
+
+  const rows = yearSheet.getRange(27, 1, 12, 2).getDisplayValues();
+  return rows
+    .map((row) => ({
+      name: String(row[0]).trim(),
+      amount: Number(String(row[1]).replace(',', '.').trim())
+    }))
+    .filter((entry) => entry.name && Number.isFinite(entry.amount) && entry.amount > 0);
+}
+
+function getRecurrentPaymentOptions(paymentName, year) {
+  const payments = getRecurrentPayments(year);
+  const payment = payments.find((entry) => entry.name === String(paymentName || '').trim());
+  if (!payment) {
+    throw new Error(`Recurrent payment "${paymentName}" was not found.`);
+  }
+
+  const manifest = getManifest_();
+  const ss = SpreadsheetApp.openById(manifest.google_workspace.spreadsheet_id);
+  const transactionsSheet = ss.getSheetByName(manifest.google_workspace.tabs.transactions);
+  const paidPeriods = {};
+  if (transactionsSheet && transactionsSheet.getLastRow() > 1) {
+    const rows = transactionsSheet
+      .getRange(2, 1, transactionsSheet.getLastRow() - 1, 12)
+      .getDisplayValues();
+    rows.forEach((row) => {
+      if (row[2] === 'Income'
+        && String(row[3]).trim() === payment.name
+        && String(row[6]).trim().startsWith(`${year}-`)) {
+        paidPeriods[String(row[6]).trim()] = true;
+      }
+    });
+  }
+
+  const options = [];
+  for (let month = 1; month <= 12; month += 1) {
+    const period = `${year}-${String(month).padStart(2, '0')}`;
+    if (!paidPeriods[period]) {
+      options.push({ period, amount: payment.amount });
+    }
+  }
+  return options;
 }
 
 function saveTransaction(data) {

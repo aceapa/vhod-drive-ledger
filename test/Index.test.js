@@ -30,6 +30,13 @@ function createElement(id) {
     classList: {
       add: (...names) => names.forEach((name) => classNames.add(name)),
       remove: (...names) => names.forEach((name) => classNames.delete(name)),
+      toggle: (name, force) => {
+        if (force) {
+          classNames.add(name);
+        } else {
+          classNames.delete(name);
+        }
+      },
       contains: (name) => classNames.has(name)
     },
     addEventListener: (event, handler) => {
@@ -58,10 +65,12 @@ function createTestPage() {
   const elements = {};
   const ids = [
     'tx-form', 'language', 'btn-income', 'btn-expense', 'party-label', 'party',
+    'btn-one-time', 'btn-recurrent', 'income-type-buttons',
+    'recurrent-payment-field', 'recurrent-payment',
     'unit-chips', 'amount', 'currency', 'period', 'income-months', 'method', 'notes',
     'reverses_tx_id', 'sig-req-badge', 'save-btn', 'status-box', 'clear-sig',
     'signature-pad', 'building-name', 'sig-hint', 'income-months-title',
-    'income-months-message', 'total-due'
+    'income-months-message', 'total-due', 'year-loading', 'year-buttons'
   ];
   ids.forEach((id) => {
     elements[id] = createElement(id);
@@ -73,6 +82,7 @@ function createTestPage() {
   ];
   elements.language.value = 'bg';
   elements['btn-income'].classList.add('active');
+  elements['btn-one-time'].classList.add('active');
   elements['signature-pad'].getContext = () => ({ scale: () => {} });
   elements['income-months'].querySelectorAll = () => [];
 
@@ -157,6 +167,7 @@ function createTestPage() {
       period: 'Период',
       unpaidMonths: 'Неплатени месеци',
       loadingMonths: 'Зареждане на месеците...',
+      loadingYears: 'Зареждане на годините...',
       nothingToPay: 'Няма нищо за плащане.',
       method: 'Метод',
       methodCash: 'Брой',
@@ -206,6 +217,7 @@ function createTestPage() {
       period: 'Period',
       unpaidMonths: 'Unpaid months',
       loadingMonths: 'Loading months...',
+      loadingYears: 'Loading years...',
       nothingToPay: 'Nothing to pay.',
       method: 'Method',
       methodCash: 'Cash',
@@ -315,12 +327,13 @@ test('income and expense buttons update party label and unit chips', () => {
   page.elements['btn-expense'].dispatch('click');
   assert.equal(page.elements['party-label'].textContent, 'Получател');
   assert.equal(page.elements.party.placeholder, ' напр. Иван');
-  assert.equal(page.elements['unit-chips'].classList.contains('hidden'), true);
+  assert.equal(page.elements['income-type-buttons'].classList.contains('hidden'), false);
 
   page.elements['btn-income'].dispatch('click');
   assert.equal(page.elements['party-label'].textContent, 'Апартамент / Платец');
   assert.equal(page.elements.party.placeholder, ' напр. Ap 4');
   assert.equal(page.elements['unit-chips'].classList.contains('hidden'), false);
+  assert.equal(page.elements['income-type-buttons'].classList.contains('hidden'), true);
 });
 
 test('clear signature button invokes SignaturePad.clear', () => {

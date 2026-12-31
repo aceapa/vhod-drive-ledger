@@ -257,6 +257,35 @@
       font-size: 14px;
     }
 
+    .year-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .year-buttons button {
+      padding: 7px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .year-buttons button.active {
+      border-color: var(--primary);
+      background: #eff6ff;
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .year-loading {
+      margin-bottom: 14px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
     .month-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -306,6 +335,8 @@
           <option value="en" data-i18n="languageEnglish">Английски</option>
         </select>
       </div>
+      <div id="year-loading" class="year-loading">Зареждане на годините...</div>
+      <div id="year-buttons" class="year-buttons"></div>
       <h1 id="building-name">Вход — Разписки</h1>
       <p class="subtitle" data-i18n="subtitle">Дигитални бележки и разписки (append-only регистър)</p>
 
@@ -313,6 +344,16 @@
         <div class="segment" role="group" data-i18n-aria-label="transactionType">
           <button type="button" id="btn-income" class="active" data-i18n="income">Приход</button>
           <button type="button" id="btn-expense" data-i18n="expense">Разход</button>
+        </div>
+
+        <div id="income-type-buttons" class="segment" role="group">
+          <button type="button" id="btn-one-time" class="active" data-i18n="oneTimePayment">Еднократно плащане</button>
+          <button type="button" id="btn-recurrent" data-i18n="recurrentPayment">Периодично плащане</button>
+        </div>
+
+        <div id="recurrent-payment-field" class="field hidden">
+          <label for="recurrent-payment" data-i18n="recurrentPaymentName">Периодично плащане</label>
+          <select id="recurrent-payment"></select>
         </div>
 
         <div class="field">
@@ -393,6 +434,9 @@
       let configuredBuildingName = '';
       let translations = {};
       let monthRequestId = 0;
+      let selectedYear = '';
+      let availableYears = [];
+      let incomePaymentType = 'one-time';
       try {
         translations = JSON.parse('<?!= translationsJson ?>');
       } catch (error) {
@@ -401,8 +445,15 @@
 
       const form = document.getElementById('tx-form');
       const languageSelect = document.getElementById('language');
+      const yearButtons = document.getElementById('year-buttons');
+      const yearLoading = document.getElementById('year-loading');
       const btnIncome = document.getElementById('btn-income');
       const btnExpense = document.getElementById('btn-expense');
+      const btnOneTime = document.getElementById('btn-one-time');
+      const btnRecurrent = document.getElementById('btn-recurrent');
+      const incomeTypeButtons = document.getElementById('income-type-buttons');
+      const recurrentPaymentField = document.getElementById('recurrent-payment-field');
+      const recurrentPaymentSelect = document.getElementById('recurrent-payment');
       const partyLabel = document.getElementById('party-label');
       const partyInput = document.getElementById('party');
       const unitChips = document.getElementById('unit-chips');
@@ -452,6 +503,7 @@
           element.setAttribute('aria-label', t(element.dataset.i18nAriaLabel));
         });
         languageSelect.setAttribute('aria-label', t('language'));
+        yearLoading.textContent = t('loadingYears');
         applyOptionTranslations();
         setType(currentType);
         updateSignatureBadge();
@@ -520,25 +572,141 @@
           partyLabel.textContent = t('partyIncome');
           partyInput.placeholder = t('partyPlaceholderIncome');
           unitChips.classList.remove('hidden');
-          periodInput.classList.add('hidden');
-          incomeMonthsTitle.classList.remove('hidden');
-          incomeMonths.classList.remove('hidden');
-          incomeMonthsMessage.classList.remove('hidden');
-          totalDue.classList.remove('hidden');
-          loadUnpaidMonths(partyInput.value);
+          incomeTypeButtons.classList.add('hidden');
+          recurrentPaymentField.classList.add('hidden');
+          partyInput.classList.remove('hidden');
+          partyLabel.classList.remove('hidden');
+          periodInput.classList.remove('hidden');
+          incomeMonthsTitle.classList.add('hidden');
+          incomeMonths.classList.add('hidden');
+          incomeMonthsMessage.classList.add('hidden');
+          totalDue.classList.add('hidden');
+          amountInput.readOnly = false;
         } else {
           btnExpense.classList.add('active');
           btnIncome.classList.remove('active');
           partyLabel.textContent = t('partyExpense');
           partyInput.placeholder = t('partyPlaceholderExpense');
           unitChips.classList.add('hidden');
+          incomeTypeButtons.classList.remove('hidden');
           periodInput.classList.remove('hidden');
           incomeMonthsTitle.classList.add('hidden');
           incomeMonths.classList.add('hidden');
           incomeMonthsMessage.classList.add('hidden');
           totalDue.classList.add('hidden');
+          setIncomePaymentType(incomePaymentType);
         }
         updateSignatureBadge();
+      }
+
+      function setIncomePaymentType(type) {
+        incomePaymentType = type;
+        btnOneTime.classList.toggle('active', type === 'one-time');
+        btnRecurrent.classList.toggle('active', type === 'recurrent');
+        recurrentPaymentField.classList.toggle('hidden', type !== 'recurrent');
+        partyInput.classList.toggle('hidden', type === 'recurrent');
+        partyLabel.classList.toggle('hidden', type === 'recurrent');
+        unitChips.classList.toggle('hidden', type === 'recurrent');
+        periodInput.classList.toggle('hidden', type !== 'one-time');
+        incomeMonthsTitle.classList.toggle('hidden', type !== 'recurrent');
+        incomeMonths.classList.toggle('hidden', type !== 'recurrent');
+        incomeMonthsMessage.classList.toggle('hidden', type !== 'recurrent');
+        totalDue.classList.toggle('hidden', type !== 'recurrent');
+        amountInput.readOnly = type === 'recurrent';
+
+        if (type === 'recurrent') {
+          loadRecurrentPayments();
+        } else {
+          amountInput.readOnly = false;
+          const currentMonth = getCurrentMonth().slice(5);
+          periodInput.value = `${selectedYear}-${currentMonth}`;
+          periodInput.min = `${selectedYear}-01`;
+          periodInput.max = `${selectedYear}-12`;
+          incomeMonths.innerHTML = '';
+          incomeMonthsMessage.textContent = '';
+          incomeMonthsMessage.classList.add('hidden');
+          totalDue.textContent = '';
+          totalDue.classList.add('hidden');
+        }
+      }
+
+      function loadRecurrentPayments() {
+        recurrentPaymentSelect.innerHTML = '';
+        incomeMonths.innerHTML = '';
+        incomeMonthsMessage.textContent = t('loadingMonths');
+        incomeMonthsMessage.classList.remove('hidden');
+        google.script.run
+          .withSuccessHandler((payments) => {
+            recurrentPaymentSelect.innerHTML = '';
+            payments.forEach((payment) => {
+              const option = document.createElement('option');
+              option.value = payment.name;
+              option.textContent = `${payment.name} — ${payment.amount.toFixed(2)} ${currencySelect.value}`;
+              recurrentPaymentSelect.appendChild(option);
+            });
+            if (payments.length > 0) {
+              loadRecurrentPaymentOptions(payments[0].name);
+            } else {
+              incomeMonthsMessage.textContent = t('nothingToPay');
+            }
+          })
+          .withFailureHandler(() => {
+            incomeMonthsMessage.textContent = t('nothingToPay');
+          })
+          .getRecurrentPayments(selectedYear);
+      }
+
+      function loadRecurrentPaymentOptions(name) {
+        incomeMonths.innerHTML = '';
+        incomeMonthsMessage.textContent = t('loadingMonths');
+        incomeMonthsMessage.classList.remove('hidden');
+        google.script.run
+          .withSuccessHandler((options) => renderUnpaidMonths(options))
+          .withFailureHandler(() => renderUnpaidMonths([]))
+          .getRecurrentPaymentOptions(name, selectedYear);
+      }
+
+      function resetAppFields() {
+        monthRequestId += 1;
+        form.reset();
+        partyInput.value = '';
+        amountInput.value = '';
+        amountInput.readOnly = false;
+        periodInput.value = periodInput.dataset.defaultPeriod || getCurrentMonth();
+        recurrentPaymentSelect.value = '';
+        notesInput.value = '';
+        reversesInput.value = '';
+        signaturePad.clear();
+        incomeMonths.innerHTML = '';
+        incomeMonthsMessage.textContent = '';
+        incomeMonthsMessage.classList.add('hidden');
+        totalDue.textContent = '';
+        totalDue.classList.add('hidden');
+        statusBox.className = 'alert';
+        statusBox.textContent = '';
+        Array.from(unitChips.children).forEach((chip) => chip.classList.remove('active'));
+      }
+
+      function renderYearButtons(years) {
+        yearButtons.innerHTML = '';
+        yearLoading.classList.add('hidden');
+        yearLoading.textContent = '';
+        years.forEach((year) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = year;
+          button.classList.toggle('active', year === selectedYear);
+          button.addEventListener('click', () => {
+            selectedYear = year;
+            renderYearButtons(availableYears);
+            resetAppFields();
+            setType(currentType);
+            if (currentType === 'Income' && incomePaymentType === 'one-time') {
+              setIncomePaymentType('one-time');
+            }
+          });
+          yearButtons.appendChild(button);
+        });
       }
 
       function updateTotalDue() {
@@ -623,7 +791,7 @@
             renderUnpaidMonths([]);
             showError(err && err.message ? err.message : t('noMonthlyAmount'));
           })
-          .getPaymentOptions(party.trim());
+          .getPaymentOptions(party.trim(), selectedYear);
       }
 
       function renderUnitChips(units) {
@@ -636,7 +804,9 @@
           btn.addEventListener('click', () => {
             clearIncomeFields();
             partyInput.value = unit;
-            loadUnpaidMonths(unit);
+            if (incomePaymentType === 'one-time') {
+              loadUnpaidMonths(unit);
+            }
             Array.from(unitChips.children).forEach((el) => el.classList.remove('active'));
             btn.classList.add('active');
           });
@@ -704,11 +874,24 @@
         statusBox.appendChild(resetWrap);
       }
 
-      btnIncome.addEventListener('click', () => setType('Income'));
-      btnExpense.addEventListener('click', () => setType('Expense'));
+      btnIncome.addEventListener('click', () => {
+        resetAppFields();
+        setType('Income');
+      });
+      btnExpense.addEventListener('click', () => {
+        resetAppFields();
+        setType('Expense');
+        setIncomePaymentType('one-time');
+      });
+      btnOneTime.addEventListener('click', () => setIncomePaymentType('one-time'));
+      btnRecurrent.addEventListener('click', () => setIncomePaymentType('recurrent'));
+      recurrentPaymentSelect.addEventListener('change', () => {
+        loadRecurrentPaymentOptions(recurrentPaymentSelect.value);
+      });
       methodSelect.addEventListener('change', updateSignatureBadge);
-      partyInput.addEventListener('change', () => loadUnpaidMonths(partyInput.value));
-      partyInput.addEventListener('input', () => loadUnpaidMonths(partyInput.value));
+      partyInput.addEventListener('change', () => {
+        partyInput.value = partyInput.value.trim();
+      });
       currencySelect.addEventListener('change', updateTotalDue);
       languageSelect.addEventListener('change', (event) => setLocale(event.currentTarget.value, true));
       languageSelect.addEventListener('input', (event) => setLocale(event.currentTarget.value, true));
@@ -736,6 +919,9 @@
             }
             translations = cfg.translations || {};
             configuredBuildingName = cfg.buildingName || '';
+            availableYears = Array.isArray(cfg.yearTabs) ? cfg.yearTabs : [];
+            selectedYear = cfg.selectedYear || String(new Date().getFullYear());
+            renderYearButtons(availableYears);
             setLocale(currentLocale, false);
             document.getElementById('building-name').textContent =
               configuredBuildingName || t('buildingTitle');
@@ -755,6 +941,8 @@
             updateSignatureBadge();
           })
           .withFailureHandler((err) => {
+            yearLoading.textContent = '';
+            yearLoading.classList.add('hidden');
             showError(err && err.message ? err.message : t('errorConfig'));
           })
           .getAppConfig();
@@ -765,9 +953,11 @@
         statusBox.className = 'alert';
         statusBox.textContent = '';
 
-        const party = partyInput.value.trim();
+        const party = incomePaymentType === 'recurrent'
+          ? recurrentPaymentSelect.value.trim()
+          : partyInput.value.trim();
         const amount = Number(amountInput.value);
-        const selectedPaymentOptions = currentType === 'Income'
+        const selectedPaymentOptions = incomePaymentType === 'recurrent'
           ? getSelectedPaymentOptions()
           : [{ period: periodInput.value.trim(), amount }];
         const method = methodSelect.value;

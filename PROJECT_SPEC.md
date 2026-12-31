@@ -74,21 +74,20 @@ Never edit or delete historical rows. Corrections must be appended as reversal o
 
 | Column | Header | Description |
 | :--- | :--- | :--- |
-| A | `unit_id` | `Ap 1` .. `Ap 12` |
-| B | `owner_name` | Owner or representative name |
-| C | `share_pct` | Ideal parts / share percentage |
-| D | `contact` | Private email or Viber note (never expose publicly) |
-| E | `monthly_amount` | Monthly amount due for this apartment; entered by the manager |
+| A | `unit_id` | Numeric ID starting at `0` |
+| B | `apartment_name` | Apartment label used across all tabs |
+| C | `owner_name` | Owner or representative name |
+| D | `owner_phone` | Plain-text owner phone |
+| E | `contact_person` | Tenant or local contact name |
+| F | `contact_phone` | Plain-text contact phone |
+| G | `size_sqm` | Apartment area in square meters |
+| H | `people_living` | Number of residents |
 
-### Tab 3: `Status` (Owner-Facing Dashboard — Formula-Driven)
+`Apartments!A1:H1` contains the merged building/entrance title. `Apartments!A2:H2` contains the headers. Apartment data starts at row 3 and `unit_id` starts at `1`.
 
-- **Summary Block:**
-  - Total Collected: `=SUMIF(Transactions!C:C, "Income", Transactions!E:E)`
-  - Total Expenses: `=SUMIF(Transactions!C:C, "Expense", Transactions!E:E)`
-  - Current Balance: `=TotalCollected - TotalExpenses`
-- **Apartment Payment Matrix:** Rows `Ap 1`–`Ap 12`, Columns `YYYY-MM`, populated via `SUMIFS` showing `✅ Paid` / `❌ Unpaid` (or exact amount).
-- **Expenses Audit Table:** `=QUERY(Transactions!A:K, "SELECT B, D, G, E, K WHERE C = 'Expense' ORDER BY B DESC", 1)`
-- **Safe Sharing:** Never share the master Sheet directly. Create a separate view-only Google Sheet using `=IMPORTRANGE("MASTER_SHEET_URL", "Status!A1:Z50")` (or publish only the `Status` tab to the web) and share that link with owners.
+### Tab 3: `<YYYY>`
+
+Each available year is a separate tab. It contains the annual summary, including `Takeover from previous years` set to `0`, a 12-month `Owed`/`Status` grid, and an expenses audit. Month headers use `=DATE($A$1, month, 1)`. Monthly fees are manual inputs in the `Owed` columns. Status formulas read matching `Income` records from `Transactions`.
 
 ## 5. Data Contracts & AI Agent Guardrails
 

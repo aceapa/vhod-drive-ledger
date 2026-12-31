@@ -47,6 +47,18 @@ function createSheet(lastRow = 0) {
     setNumberFormat: (value) => {
       calls.push({ method: 'setNumberFormat', value });
       return range;
+    },
+    setVerticalAlignment: (value) => {
+      calls.push({ method: 'setVerticalAlignment', value });
+      return range;
+    },
+    setHorizontalAlignment: (value) => {
+      calls.push({ method: 'setHorizontalAlignment', value });
+      return range;
+    },
+    merge: () => {
+      calls.push({ method: 'merge' });
+      return range;
     }
   };
 
@@ -162,13 +174,13 @@ test('setupTransactionsTab_ writes the 12-column header to an empty tab', () => 
 test('setupApartmentsTab_ writes apartment rows from configured units', () => {
   const sheet = createSheet(1);
   const context = createContext();
-  context.setupApartmentsTab_(sheet, ['Ap 1', 'Ap 2']);
+  context.setupApartmentsTab_(sheet, ['Ap 1', 'Ap 2'], 'Vhod B');
 
   const write = sheet.calls.find((call) => call.method === 'setValues'
-    && call.values[0][0] === 'Ap 1');
+    && call.values[0][1] === 'Ap 1');
   assert.deepEqual(
     JSON.parse(JSON.stringify(write.values)),
-    [['Ap 1', '', '', '', ''], ['Ap 2', '', '', '', '']]
+    [[1, 'Ap 1', '', '', '', '', '', ''], [2, 'Ap 2', '', '', '', '', '', '']]
   );
 });
 
@@ -180,14 +192,24 @@ test('setupStatusTab_ writes formulas and payment matrix', () => {
     accounting: { fiscal_year: 2026, currency: 'EUR' },
     google_workspace: { tabs: { transactions: 'Transactions' } }
   };
-  context.setupStatusTab_(sheet, config);
+  context.setupYearTab_(sheet, config);
 
   const formulaCalls = sheet.calls.filter((call) => call.method === 'setFormula');
-  assert.equal(formulaCalls.length, 1);
-  assert.match(formulaCalls[0].formula, /QUERY/);
+  assert(formulaCalls.some((call) => /QUERY/.test(call.formula)));
+  assert(formulaCalls.some((call) => call.formula.endsWith(', 0)')));
+  assert(sheet.calls.some((call) => call.method === 'setValues'
+    && JSON.stringify(call.values).includes('Takeover from previous years')));
+  assert(sheet.calls.some((call) => call.method === 'setFormula'
+    && call.formula.includes('=DATE($A$1,1,1)')));
+  assert(sheet.calls.some((call) => call.method === 'setValue'
+    && call.value === 'Recurrent Payments'));
+  assert(sheet.calls.some((call) => call.method === 'setValues'
+    && call.values[0][0] === '=Apartments!B3'));
   assert(sheet.calls.some((call) => call.method === 'setValues'
     && call.values[0][0] === 'Apartment'
-    && call.values[0].length === 13));
+    && call.values[0].length === 25));
+  assert(sheet.calls.some((call) => call.method === 'setBackground'
+    && call.value === '#ffffff'));
 });
 
 test('writeOrUpdateManifest_ updates an existing manifest', () => {
@@ -272,5 +294,5 @@ test('bootstrapBuilding creates folders, tabs, manifest, and returns identifiers
   assert.equal(appendedProperties.MANIFEST_FILE_ID, 'manifest-id');
   assert(sheets.has('Transactions'));
   assert(sheets.has('Apartments'));
-  assert(sheets.has('Status'));
+  assert(sheets.has(String(new Date().getFullYear())));
 });

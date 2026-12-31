@@ -179,7 +179,20 @@ test('getAppConfig returns locale dictionaries and manifest-derived defaults', (
   context.getManifest_ = () => ({
     building: { name: 'Vhod B', units: ['Ap 1'] },
     accounting: { currency: 'BGN', require_signature_for_cash_expense: false },
+    google_workspace: {
+      spreadsheet_id: 'sheet-id',
+      tabs: { apartments: 'Apartments' }
+    },
     receipt_pdf: {}
+  });
+  context.SpreadsheetApp.openById = () => ({
+    getSheetByName: () => ({
+      getLastRow: () => 2,
+      getRange: () => ({
+        getDisplayValue: () => 'Vhod B'
+      })
+    }),
+    getSheets: () => [{ getName: () => '2026' }]
   });
 
   const config = context.getAppConfig();
@@ -229,21 +242,29 @@ test('getPaymentOptions combines unpaid periods with the apartment monthly amoun
     SpreadsheetApp: {
       openById: () => ({
         getSheetByName: (name) => {
+          if (name === '2026') {
+            return {
+              getLastRow: () => 11,
+              getRange: (row, col) => ({
+                getDisplayValues: () => col === 1
+                  ? [['Ap 1'], ['Ap 2'], ['']]
+                  : [],
+                getValue: () => col === 2 ? 45.5 : null,
+                getDisplayValue: () => col === 3 ? '❌ Unpaid' : ''
+              })
+            };
+          }
           if (name === 'Apartments') {
             return {
-              getLastRow: () => 2,
+              getLastRow: () => 3,
               getRange: () => ({
-                getDisplayValues: () => [['Ap 1', 'Owner', '', '', '45,50']]
+                getDisplayValues: () => [['Ap 1'], ['Ap 2']]
               })
             };
           }
           return {
-            getLastRow: () => 2,
-            getRange: () => ({
-              getDisplayValues: () => [
-                ['TX-1', '', 'Income', 'Ap 1', 45.5, 'EUR', '2026-01', '', '', '', '', '']
-              ]
-            })
+            getLastRow: () => 1,
+            getRange: () => ({ getDisplayValues: () => [] })
           };
         }
       })
@@ -257,10 +278,123 @@ test('getPaymentOptions combines unpaid periods with the apartment monthly amoun
     }
   });
 
-  const options = context.getPaymentOptions('Ap 1');
+  const options = context.getPaymentOptions('Ap 1', '2026');
+  assert.equal(options.length, 1);
+  assert.equal(options[0].period, '2026-01');
+  assert.equal(options[0].amount, 45.5);
+});
+
+test('getPaymentOptions scans year-tab column A until the first empty apartment', () => {
+  const context = createContext({
+    SpreadsheetApp: {
+      openById: () => ({
+        getSheetByName: (name) => {
+          if (name === '2026') {
+            return {
+              getRange: (row, col) => ({
+                getDisplayValues: () => col === 1
+                  ? [['Ap 1'], ['Ap 2'], ['']]
+                  : [],
+                getValue: () => col === 2 ? 45.5 : null,
+                getDisplayValue: () => col === 3 ? '❌ Unpaid' : ''
+              })
+            };
+          }
+          if (name === 'Apartments') {
+            return {
+              getLastRow: () => 5,
+              getRange: () => ({
+                getDisplayValues: () => [['Ap 1'], [''], ['Ap 3']]
+              })
+            };
+          }
+          return {
+            getLastRow: () => 1,
+            getRange: () => ({ getDisplayValues: () => [] })
+          };
+        }
+      })
+    }
+  });
+  context.getManifest_ = () => ({
+    accounting: { fiscal_year: 2026 },
+    google_workspace: {
+      spreadsheet_id: 'sheet-id',
+      tabs: { apartments: 'Apartments', transactions: 'Transactions' }
+    }
+  });
+
+  assert.throws(
+    () => context.getPaymentOptions('Ap 3', '2026'),
+    /was not found/
+  );
+});
+
+test('getRecurrentPayments reads recurrent name and amount entries', () => {
+  const context = createContext({
+    SpreadsheetApp: {
+      openById: () => ({
+        getSheetByName: () => ({
+          getRange: () => ({
+            getDisplayValues: () => [
+              ['Cleaning', '120,50'],
+              ['', ''],
+              ['Internet', '25']
+            ]
+          })
+        })
+      })
+    }
+  });
+  context.getManifest_ = () => ({
+    google_workspace: {
+      spreadsheet_id: 'sheet-id',
+      tabs: { transactions: 'Transactions' }
+    }
+  });
+
+  const payments = context.getRecurrentPayments('2026');
+  assert.deepEqual(JSON.parse(JSON.stringify(payments)), [
+    { name: 'Cleaning', amount: 120.5 },
+    { name: 'Internet', amount: 25 }
+  ]);
+});
+
+test('getRecurrentPaymentOptions excludes paid periods', () => {
+  const context = createContext({
+    SpreadsheetApp: {
+      openById: () => ({
+        getSheetByName: (name) => {
+          if (name === '2026') {
+            return {
+              getRange: () => ({
+                getDisplayValues: () => [['Cleaning', '120,50']]
+              })
+            };
+          }
+          return {
+            getLastRow: () => 2,
+            getRange: () => ({
+              getDisplayValues: () => [
+                ['TX-1', '', 'Income', 'Cleaning', 120.5, 'EUR', '2026-01', '', '', '', '', '']
+              ]
+            })
+          };
+        }
+      })
+    }
+  });
+  context.getManifest_ = () => ({
+    google_workspace: {
+      spreadsheet_id: 'sheet-id',
+      tabs: { transactions: 'Transactions' }
+    }
+  });
+
+  const options = context.getRecurrentPaymentOptions('Cleaning', '2026');
   assert.equal(options.length, 11);
   assert.equal(options[0].period, '2026-02');
-  assert.equal(options[0].amount, 45.5);
+  assert.equal(options[0].amount, 120.5);
 });
 
 test('saveTransaction appends a normalized transaction and returns file references', () => {

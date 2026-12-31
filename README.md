@@ -90,7 +90,17 @@ npm run lint
 3. Open the generated Web App URL on your phone and add it to the home screen.
 4. For every cash expense or neighbor payment, capture the signature, click **Запиши и генерирай PDF**, and share the **Open PDF Receipt** link via Viber.
 
-For Income entries, enter the apartment's `monthly_amount` in column E of the `Apartments` tab. The Web App reads `Transactions` and offers only that apartment's unpaid fiscal-year months. Selecting multiple months calculates the total due and creates one transaction per selected month.
+For Income entries, enter each apartment's monthly fee in the `Owed` columns of the selected year tab. The Web App reads that year's `Owed`/`Status` grid and offers only unpaid months. Selecting multiple months calculates the total due and creates one transaction per selected month.
+
+Income entries can be **One-time** or **Recurrent**. Recurrent payment names and amounts are configured in the selected year tab before the Expenses Audit section. Recurrent payments use the selected name as the transaction party, offer unpaid months from `Transactions`, and calculate their total from the configured amount × selected months.
+
+One-time Income entries use a month picker constrained to the selected year and a manually entered amount. Recurrent Income entries use the configured recurrent-payment dropdown and calculate the amount from selected unpaid months.
+
+The sheet bootstrap follows `condominium_ledger_template.md`: `Transactions`, `Apartments`, and a numeric year tab such as `2026`. The app title comes from `Apartments!A1`, year buttons come from numeric year tabs, and Income options come from that year's `Owed`/`Status` grid.
+
+Year-tab apartment names are formula-linked from `Apartments!B3` downward. Owed and Status values remain in the year tab, while paid months are also checked against `Transactions`.
+
+Apartment `unit_id` values start at `1`. Year-tab apartment rows are not highlighted, and the expenses audit has one header row followed by a headerless QUERY result.
 
 The web app interface can be switched between Bulgarian and English from the language dropdown. The selected language is stored in the browser; receipt PDF language continues to follow `receipt_pdf.language` in `manifest.json`.
 
